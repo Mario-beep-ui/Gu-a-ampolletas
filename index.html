@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f1e9">
+<title>El ritual del domingo — Carmen &amp; su hermana</title>
+<style>
+  /* =====================================================================
+     DESIGN TOKENS — Paleta editorial y tipografías originales intactas
+     ===================================================================== */
+  :root {
+    --paper: #f4f1e9;
+    --white: #fbfaf6;
+    --ink: #252923;
+    --muted: #77786e;
+    --line: #d9d5c9;
+    --olive: #68745b;
+    --olive-dark: #46513e;
+    --clay: #b77960;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: Arial, Helvetica, sans-serif;
+
+    /* Parámetros del recorrido sticky scrollytelling:
+       4 secciones => 3 transiciones de 100svh (desplazamiento físico 1:1 con el dedo) */
+    --steps: 3;
+    --step-size: 100svh;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  /* IMPORTANTE: Sin height:100%, sin scroll-snap y sin scroll-behavior:smooth
+     en html/body para no pelear con el arrastre continuo del dedo.
+     Se usa overflow-x: clip (NO hidden) para no romper position: sticky. */
+  html {
+    background: var(--paper);
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100%;
+    overflow-x: clip;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* =====================================================================
+     CHROME FIJO SUPERIOR (.topline + header con backdrop-filter)
+     ===================================================================== */
+  .topline {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 5px;
+    background: var(--olive);
+    z-index: 30;
+    overflow: hidden;
+  }
+
+  /* Indicador editorial discreto de avance ligado 1:1 al progreso de scroll
+     (nodo dedicado para evitar recalcular estilos en :root en cada píxel) */
+  .topline-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--olive-dark);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+
+  header {
+    position: fixed;
+    top: 5px;
+    left: 0;
+    right: 0;
+    z-index: 25;
+    width: 100%;
+    padding: 18px max(5.5vw, calc((100vw - 1100px) / 2));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(244, 241, 233, 0.91);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .wordmark {
+    font-family: var(--serif);
+    font-size: 19px;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .wordmark span {
+    font-family: var(--sans);
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-left: 8px;
+  }
+
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #66695f;
+  }
+
+  nav a {
+    padding: 7px 0;
+    white-space: nowrap;
+    border-bottom: 1px solid transparent;
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+
+  nav a:hover,
+  nav a.is-active {
+    color: var(--ink);
+    border-bottom-color: var(--olive);
+  }
+
+  /* =====================================================================
+     PISTA DE SCROLL Y ESCENARIO FIJO (STICKY STAGE)
+     ===================================================================== */
+  .scroll-track {
+    position: relative;
+    width: 100%;
+    /* Respaldo vh seguido de svh para estabilidad con barra móvil */
+    height: calc(100vh + (var(--steps) * 100vh));
+    height: calc(100svh + (var(--steps) * var(--step-size)));
+  }
+
+  .stage {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+    background: var(--paper);
+  }
+
+  /* Cada .page se apila dentro de .stage.
+     Sin transition CSS: el estado visual depende 100% del progreso en rAF. */
+  .page {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding-inline: max(5.5vw, calc((100vw - 1100px) / 2));
+    overflow: hidden;
+    background: transparent;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform-origin: center center;
+    will-change: opacity, transform;
+  }
+
+  /* Estado inicial seguro antes de ejecutar JS: solo #inicio visible */
+  .page:not(:first-of-type) {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* Corrección del bug .reveal: nunca oculta .hero-copy */
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* =====================================================================
+     SECCIÓN 0: #inicio (.hero) — conserva display: grid
+     ===================================================================== */
+  .hero {
+    display: grid;
+    grid-template-columns: 1.12fr 0.88fr;
+    column-gap: 7%;
+    align-items: end;
+    align-content: center;
+    padding-top: 96px;
+    padding-bottom: 42px;
+  }
+
+  .issue {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--olive);
+    font-weight: bold;
+    margin-bottom: 26px;
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(62px, 8.6vw, 120px);
+    line-height: 0.86;
+    letter-spacing: -0.075em;
+    margin: 0;
+    max-width: 720px;
+  }
+
+  h1 i {
+    font-weight: 400;
+    color: var(--olive);
+    display: block;
+    padding-left: 13%;
+  }
+
+  .hero-copy {
+    max-width: 350px;
+    padding-bottom: 8px;
+    will-change: transform;
+  }
+
+  .hero-copy p {
+    font-family: var(--serif);
+    font-size: 22px;
+    line-height: 1.42;
+    margin: 0 0 22px;
+  }
+
+  .hero-copy small {
+    display: block;
+    font-size: 11px;
+    line-height: 1.7;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  .hero-rule {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+    margin-top: 56px;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 13px;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* =====================================================================
+     SECCIONES 01–03 (.section) — conservan display: flex
+     ===================================================================== */
+  .section {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 96px;
+    padding-bottom: 36px;
+  }
+
+  .section-top {
+    display: grid;
+    grid-template-columns: 170px 1fr;
+    gap: 4%;
+    margin-bottom: 30px;
+    flex-shrink: 0;
+  }
+
+  .index {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--olive);
+    padding-top: 10px;
+  }
+
+  h2 {
+    font-family: var(--serif);
+    font-size: clamp(36px, 4.6vw, 60px);
+    font-weight: 400;
+    letter-spacing: -0.06em;
+    line-height: 0.98;
+    margin: 0 0 12px;
+  }
+
+  .intro {
+    max-width: 610px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.65;
+    margin: 0;
+  }
+
+  .prices,
+  .calendar,
+  .repeat-row,
+  .application-list,
+  .blue-note {
+    flex-shrink: 0;
+  }
+
+  /* ----- #packs ----- */
+  .prices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7%;
+    align-items: start;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+  }
+
+  th {
+    text-align: left;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    font-weight: normal;
+    padding: 0 0 13px;
+    border-bottom: 1px solid var(--ink);
+  }
+
+  td {
+    padding: 15px 0;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+
+  td:nth-child(2),
+  th:nth-child(2),
+  td:last-child,
+  th:last-child {
+    white-space: nowrap;
+  }
+
+  td:last-child,
+  th:last-child {
+    text-align: right;
+  }
+
+  .product-name {
+    font-family: var(--serif);
+    font-size: 17px;
+    padding-right: 10px;
+  }
+
+  .status {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    color: var(--olive);
+  }
+
+  .status.rinse {
+    color: var(--clay);
+  }
+
+  .total td {
+    border-bottom: 0;
+    padding-top: 20px;
+    font-weight: bold;
+  }
+
+  .cost-panel {
+    background: var(--olive-dark);
+    color: #f6f3e9;
+    padding: 29px 31px 27px;
+  }
+
+  .cost-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: #c8cbbb;
+  }
+
+  .big-price {
+    font-family: var(--serif);
+    font-size: clamp(48px, 5.6vw, 74px);
+    letter-spacing: -0.06em;
+    line-height: 1;
+    margin: 17px 0 7px;
+  }
+
+  .cost-panel p {
+    font-size: 12px;
+    line-height: 1.65;
+    color: #d9ddcf;
+    margin: 0;
+  }
+
+  .cost-details {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+    margin-top: 25px;
+    padding-top: 18px;
+  }
+
+  .cost-details strong {
+    display: block;
+    font-family: var(--serif);
+    font-size: 27px;
+    font-weight: 400;
+  }
+
+  .cost-details span {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #c8cbbb;
+  }
+
+  .cost-per-sunday {
+    margin-top: 18px;
+  }
+
+  .cost-per-sunday strong {
+    color: #fff;
+    font-size: 17px;
+    font-family: var(--serif);
+    font-weight: normal;
+  }
+
+  .note-line {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.65;
+    margin: 17px 0 0;
+  }
+
+  /* ----- #calendario ----- */
+  .calendar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .week {
+    padding: 23px 19px 24px 0;
+    min-height: 205px;
+    position: relative;
+  }
+
+  .week + .week {
+    padding-left: 19px;
+    border-left: 1px solid var(--line);
+  }
+
+  .week-num {
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .week h3 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 25px;
+    letter-spacing: -0.04em;
+    margin: 27px 0 8px;
+  }
+
+  .week .date {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .week .purpose {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--olive);
+    margin-top: 20px;
+  }
+
+  .week .purpose.rinse {
+    color: var(--clay);
+  }
+
+  .repeat-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 30px;
+    padding-top: 18px;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  .repeat-row strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* ----- #uso ----- */
+  .application-list {
+    border-top: 1px solid var(--ink);
+  }
+
+  .application {
+    display: grid;
+    grid-template-columns: 54px 1fr 185px;
+    gap: 24px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--line);
+    align-items: start;
+  }
+
+  .application .n {
+    font-family: var(--serif);
+    font-size: 23px;
+    color: var(--olive);
+  }
+
+  .application h3 {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 400;
+    margin: 0 0 6px;
+    letter-spacing: -0.035em;
+  }
+
+  .application p {
+    font-size: 12px;
+    line-height: 1.7;
+    color: #62645b;
+    margin: 0;
+    max-width: 670px;
+  }
+
+  .application .tag {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--olive);
+    text-align: right;
+    padding-top: 6px;
+  }
+
+  .application .tag.rinse {
+    color: var(--clay);
+  }
+
+  .blue-note {
+    margin-top: 22px;
+    padding: 20px 24px;
+    border-left: 3px solid #7c9bb0;
+    background: #e9ece9;
+    display: grid;
+    grid-template-columns: 170px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .blue-note strong {
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 400;
+  }
+
+  .blue-note p {
+    font-size: 12px;
+    line-height: 1.65;
+    color: #5c625d;
+    margin: 0;
+  }
+
+  footer {
+    display: none;
+    max-width: 1240px;
+    margin: auto;
+    padding: 35px 5.5vw 55px;
+    justify-content: space-between;
+    gap: 20px;
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  footer span:first-child {
+    font-family: var(--serif);
+    font-size: 17px;
+    text-transform: none;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  /* Ajuste sutil para laptops de altura moderada (ej. 1280×720) */
+  @media (min-width: 761px) and (max-height: 780px) {
+    header {
+      padding-top: 14px;
+      padding-bottom: 14px;
+    }
+
+    .hero {
+      padding-top: 82px;
+      padding-bottom: 28px;
+    }
+
+    .hero-rule {
+      margin-top: 38px;
+    }
+
+    .section {
+      padding-top: 78px;
+      padding-bottom: 20px;
+    }
+
+    .section-top {
+      margin-bottom: 18px;
+    }
+
+    h2 {
+      font-size: clamp(32px, 3.8vw, 48px);
+      margin-bottom: 8px;
+    }
+
+    .intro {
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .application {
+      padding: 13px 0;
+    }
+
+    .application .n {
+      font-size: 20px;
+    }
+
+    .application h3 {
+      font-size: 19px;
+      margin-bottom: 3px;
+    }
+
+    .application p {
+      font-size: 11.5px;
+      line-height: 1.52;
+    }
+
+    .blue-note {
+      margin-top: 14px;
+      padding: 14px 20px;
+    }
+
+    .blue-note strong {
+      font-size: 17px;
+    }
+
+    .blue-note p {
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+
+    .cost-panel {
+      padding: 24px 26px;
+    }
+
+    .week {
+      min-height: 180px;
+      padding-top: 18px;
+      padding-bottom: 18px;
+    }
+  }
+
+  /* =====================================================================
+     TABLET & MÓVIL (<= 760px) — Optimizado para 390×844 y 360×700
+     ===================================================================== */
+  @media (max-width: 760px) {
+    header {
+      padding: 13px 16px;
+      gap: 10px;
+    }
+
+    .wordmark {
+      font-size: 15px;
+    }
+
+    .wordmark span {
+      display: none;
+    }
+
+    nav {
+      gap: 11px;
+      font-size: 8.5px;
+      letter-spacing: 0.06em;
+    }
+
+    nav a {
+      padding: 5px 0;
+    }
+
+    .page {
+      padding-inline: 16px;
+    }
+
+    .hero {
+      grid-template-columns: 1fr;
+      row-gap: 26px;
+      align-items: start;
+      align-content: center;
+      padding-top: 72px;
+      padding-bottom: 24px;
+    }
+
+    .issue {
+      font-size: 9px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: clamp(54px, 16vw, 94px);
+      line-height: 0.88;
+    }
+
+    h1 i {
+      padding-left: 9%;
+    }
+
+    .hero-copy {
+      max-width: 390px;
+      margin-left: auto;
+      padding-bottom: 0;
+    }
+
+    .hero-copy p {
+      font-size: 18px;
+      line-height: 1.38;
+      margin-bottom: 12px;
+    }
+
+    .hero-copy small {
+      font-size: 11px;
+      line-height: 1.55;
+    }
+
+    .hero-rule {
+      margin-top: 12px;
+      padding-top: 11px;
+      font-size: 8.5px;
+    }
+
+    .section {
+      justify-content: center;
+      padding-top: 70px;
+      padding-bottom: 18px;
+    }
+
+    .section-top {
+      grid-template-columns: 1fr;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .index {
+      padding: 0;
+      font-size: 8.5px;
+    }
+
+    h2 {
+      font-size: clamp(29px, 8.2vw, 40px);
+      line-height: 0.98;
+      margin-bottom: 6px;
+    }
+
+    .intro {
+      font-size: 11px;
+      line-height: 1.48;
+    }
+
+    /* #packs móvil */
+    .prices {
+      grid-template-columns: 1fr;
+      gap: 15px;
+    }
+
+    table {
+      font-size: 11.5px;
+    }
+
+    th {
+      font-size: 8.5px;
+      padding-bottom: 8px;
+    }
+
+    td {
+      padding: 10px 0;
+    }
+
+    .product-name {
+      font-size: 14.5px;
+    }
+
+    .status {
+      font-size: 9px;
+    }
+
+    .total td {
+      padding-top: 12px;
+    }
+
+    .note-line {
+      font-size: 10px;
+      line-height: 1.48;
+      margin-top: 9px;
+    }
+
+    .cost-panel {
+      padding: 17px 19px;
+    }
+
+    .cost-label {
+      font-size: 8.5px;
+    }
+
+    .big-price {
+      font-size: 42px;
+      margin: 8px 0 4px;
+    }
+
+    .cost-panel p {
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .cost-details {
+      gap: 14px;
+      margin-top: 12px;
+      padding-top: 11px;
+    }
+
+    .cost-details strong {
+      font-size: 21px;
+    }
+
+    .cost-details span {
+      font-size: 8px;
+    }
+
+    .cost-per-sunday {
+      margin-top: 11px;
+    }
+
+    .cost-per-sunday strong {
+      font-size: 15px;
+    }
+
+    /* #calendario móvil */
+    .calendar {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .week {
+      min-height: 132px;
+      padding: 14px 12px 14px 0;
+    }
+
+    .week + .week {
+      padding-left: 13px;
+    }
+
+    .week:nth-child(2),
+    .week:nth-child(4) {
+      padding-right: 0;
+    }
+
+    .week:nth-child(3) {
+      border-left: 0;
+      padding-left: 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .week:nth-child(4) {
+      border-top: 1px solid var(--line);
+    }
+
+    .week-num {
+      font-size: 8.5px;
+    }
+
+    .week h3 {
+      font-size: 19px;
+      margin: 14px 0 5px;
+    }
+
+    .week .date {
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .week .purpose {
+      font-size: 8.5px;
+      letter-spacing: 0.08em;
+      margin-top: 11px;
+    }
+
+    .repeat-row {
+      display: block;
+      font-size: 10px;
+      line-height: 1.5;
+      padding-top: 12px;
+    }
+
+    .repeat-row span {
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .repeat-row span:last-child {
+      margin-bottom: 0;
+    }
+
+    /* #uso móvil (4 ítems + .blue-note) */
+    .application {
+      grid-template-columns: 22px 1fr;
+      gap: 3px 10px;
+      padding: 10px 0;
+    }
+
+    .application .n {
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    .application h3 {
+      font-size: 17px;
+      margin: 0 0 3px;
+    }
+
+    .application p {
+      font-size: 10.5px;
+      line-height: 1.42;
+    }
+
+    .application .tag {
+      grid-column: 2;
+      text-align: left;
+      padding-top: 1px;
+      font-size: 7.5px;
+      letter-spacing: 0.1em;
+    }
+
+    .blue-note {
+      margin-top: 12px;
+      padding: 12px 14px;
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+
+    .blue-note strong {
+      font-size: 15px;
+      line-height: 1.2;
+    }
+
+    .blue-note p {
+      font-size: 10px;
+      line-height: 1.4;
+    }
+  }
+
+  /* Pantallas angostas (<= 380px, ej. 360×700) */
+  @media (max-width: 380px) {
+    header {
+      padding: 12px 14px;
+      gap: 8px;
+    }
+
+    .wordmark {
+      font-size: 14px;
+    }
+
+    nav {
+      gap: 8px;
+      font-size: 8px;
+      letter-spacing: 0.04em;
+    }
+
+    .page {
+      padding-inline: 14px;
+    }
+
+    h2 {
+      font-size: 27px;
+    }
+
+    .product-name {
+      font-size: 13.5px;
+    }
+
+    table {
+      font-size: 11px;
+    }
+
+    .week h3 {
+      font-size: 17px;
+    }
+  }
+
+  /* Pantallas móviles cortas (ej. 360×700 o 390×667) — asegura 0 recorte en #uso */
+  @media (max-width: 760px) and (max-height: 740px) {
+    .section {
+      justify-content: flex-start;
+      padding-top: 66px;
+      padding-bottom: 12px;
+    }
+
+    .section-top {
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    h2 {
+      font-size: 26px;
+      margin-bottom: 4px;
+    }
+
+    .intro {
+      font-size: 10px;
+      line-height: 1.38;
+    }
+
+    td {
+      padding: 8px 0;
+    }
+
+    .total td {
+      padding-top: 10px;
+    }
+
+    .cost-panel {
+      padding: 14px 16px;
+    }
+
+    .big-price {
+      font-size: 38px;
+      margin: 6px 0 3px;
+    }
+
+    .cost-details {
+      margin-top: 9px;
+      padding-top: 9px;
+    }
+
+    .cost-per-sunday {
+      margin-top: 8px;
+    }
+
+    .week {
+      min-height: 116px;
+      padding: 11px 10px 11px 0;
+    }
+
+    .week + .week {
+      padding-left: 11px;
+    }
+
+    .week h3 {
+      margin: 10px 0 4px;
+    }
+
+    .application {
+      padding: 8px 0;
+      gap: 2px 9px;
+    }
+
+    .application .n {
+      font-size: 16px;
+    }
+
+    .application h3 {
+      font-size: 15.5px;
+      margin-bottom: 2px;
+    }
+
+    .application p {
+      font-size: 10px;
+      line-height: 1.34;
+    }
+
+    .application .tag {
+      font-size: 7.5px;
+      padding-top: 1px;
+    }
+
+    .blue-note {
+      margin-top: 9px;
+      padding: 9px 12px;
+      gap: 3px;
+    }
+
+    .blue-note strong {
+      font-size: 14px;
+    }
+
+    .blue-note p {
+      font-size: 9.5px;
+      line-height: 1.34;
+    }
+  }
+
+  /* Pantallas móviles altas (ej. 390×844) — aprovecha la altura con aire editorial */
+  @media (max-width: 760px) and (min-height: 790px) {
+    .section {
+      padding-top: 78px;
+      padding-bottom: 28px;
+    }
+
+    .section-top {
+      margin-bottom: 22px;
+    }
+
+    .application {
+      padding: 13px 0;
+    }
+
+    .application p {
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .blue-note {
+      margin-top: 16px;
+      padding: 15px 17px;
+    }
+
+    .week {
+      min-height: 150px;
+      padding-top: 18px;
+      padding-bottom: 18px;
+    }
+  }
+
+  /* =====================================================================
+     ACCESIBILIDAD: prefers-reduced-motion
+     Desactiva sticky y cross-fade; apila las 4 secciones verticalmente.
+     ===================================================================== */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    .topline-fill {
+      display: none;
+    }
+
+    nav a {
+      transition: none;
+    }
+
+    .scroll-track {
+      height: auto;
+    }
+
+    .stage {
+      position: static;
+      height: auto;
+      overflow: visible;
+    }
+
+    .page,
+    .page:not(:first-of-type) {
+      position: static;
+      inset: auto;
+      height: auto;
+      min-height: 0;
+      opacity: 1 !important;
+      visibility: visible !important;
+      transform: none !important;
+      pointer-events: auto !important;
+      will-change: auto;
+      scroll-margin-top: 72px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .hero {
+      padding-top: 122px;
+      padding-bottom: 58px;
+    }
+
+    .hero-copy {
+      transform: none !important;
+      will-change: auto;
+    }
+
+    .section {
+      padding-top: 66px;
+      padding-bottom: 52px;
+    }
+
+    footer {
+      display: flex;
+    }
+
+    @media (max-width: 760px) {
+      .hero {
+        padding-top: 96px;
+        padding-bottom: 40px;
+      }
+
+      .section {
+        padding-top: 48px;
+        padding-bottom: 36px;
+      }
+
+      footer {
+        display: block;
+        padding: 28px 16px 40px;
+      }
+
+      footer span {
+        display: block;
+        margin-bottom: 9px;
+      }
+    }
+  }
+</style>
+</head>
+<body>
+<div class="topline" aria-hidden="true"><span class="topline-fill" id="topline-fill"></span></div>
+
+<header>
+  <a class="wordmark" href="#inicio">El ritual del domingo <span>Notas de cuidado · 01</span></a>
+  <nav aria-label="Secciones de la guía">
+    <a href="#packs">Los packs</a>
+    <a href="#calendario">El calendario</a>
+    <a href="#uso">Cómo se usa</a>
+  </nav>
+</header>
+
+<main class="scroll-track" id="scroll-track">
+  <div class="stage" id="stage">
+    <section class="hero page" id="inicio">
+      <div>
+        <div class="issue">Carmen &amp; su hermana&nbsp; / &nbsp;Rutina compartida</div>
+        <h1>Un poco de<br><i>cuidado.</i></h1>
+      </div>
+      <div class="hero-copy reveal">
+        <p>Un domingo para bajar el ritmo y cuidar el cabello.</p>
+        <small>Una ampolleta por semana. Las dos el mismo día. Cuatro fórmulas que se alternan en un ciclo sencillo de seguir.</small>
+      </div>
+      <div class="hero-rule">
+        <span>Guía de ampolletas</span>
+        <span>Diciembre 2026 — Junio 2027</span>
+      </div>
+    </section>
+
+    <section class="section page" id="packs">
+      <div class="section-top">
+        <div class="index">01 / La selección</div>
+        <div>
+          <h2>Lo necesario,<br>bien calculado.</h2>
+          <p class="intro">Packs encontrados en Mercado Libre el 20 de diciembre de 2026. Las cajas contienen 12 ampolletas cada una.</p>
+        </div>
+      </div>
+      <div class="prices">
+        <div>
+          <table>
+            <thead>
+              <tr><th>Ampolleta</th><th>Por caja</th><th>Uso</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="product-name">Nutrapél Hyalusilk</td><td>$226.99</td><td class="status rinse">Enjuagar</td></tr>
+              <tr><td class="product-name">Xiomara Argan Drop</td><td>$150.00</td><td class="status">Dejar puesta</td></tr>
+              <tr><td class="product-name">Keráctive Pure</td><td>$178.00</td><td class="status">Dejar puesta</td></tr>
+              <tr><td class="product-name">Semilla de Lino</td><td>$144.00</td><td class="status">Dejar puesta</td></tr>
+              <tr class="total"><td>Total · 4 cajas</td><td>$698.99</td><td></td></tr>
+            </tbody>
+          </table>
+          <p class="note-line">Se utilizan dos ampolletas de cada tipo por ciclo: una para Carmen y otra para su hermana. Cada caja alcanza para seis ciclos.</p>
+        </div>
+        <aside class="cost-panel">
+          <div class="cost-label">Inversión total · sin envío</div>
+          <div class="big-price">$698.99</div>
+          <p>El total de los cuatro packs para completar la rotación.</p>
+          <div class="cost-details">
+            <div><strong>$349.50</strong><span>Por persona</span></div>
+            <div><strong>$29.12</strong><span>Por domingo · ambas</span></div>
+          </div>
+          <p class="cost-per-sunday"><strong>$14.56</strong> por persona cada domingo.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section page" id="calendario">
+      <div class="section-top">
+        <div class="index">02 / La rotación</div>
+        <div>
+          <h2>Cuatro semanas.<br>Y vuelta a empezar.</h2>
+          <p class="intro">El primer ciclo con estos packs comienza el domingo 27 de diciembre de 2026. El orden se repite cada cuatro semanas.</p>
+        </div>
+      </div>
+      <div class="calendar">
+        <article class="week">
+          <div class="week-num">Semana 01</div>
+          <h3>Hyalusilk</h3>
+          <div class="date">Dom. 27 diciembre 2026</div>
+          <div class="purpose rinse">Hidratante · Enjuagar</div>
+        </article>
+        <article class="week">
+          <div class="week-num">Semana 02</div>
+          <h3>Xiomara Argán</h3>
+          <div class="date">Dom. 3 enero 2027</div>
+          <div class="purpose">Nutritiva · Dejar puesta</div>
+        </article>
+        <article class="week">
+          <div class="week-num">Semana 03</div>
+          <h3>Keráctive Pure</h3>
+          <div class="date">Dom. 10 enero 2027</div>
+          <div class="purpose">Reconstructora · Dejar puesta</div>
+        </article>
+        <article class="week">
+          <div class="week-num">Semana 04</div>
+          <h3>Semilla de Lino</h3>
+          <div class="date">Dom. 17 enero 2027</div>
+          <div class="purpose">Brillo / anti-frizz · Dejar puesta</div>
+        </article>
+      </div>
+      <div class="repeat-row">
+        <span>↻ &nbsp; El domingo 24 de enero vuelve Hyalusilk y comienza otro ciclo.</span>
+        <span>El plan cubre <strong>24 domingos</strong>, hasta el <strong>6 de junio de 2027</strong>.</span>
+      </div>
+    </section>
+
+    <section class="section page" id="uso">
+      <div class="section-top">
+        <div class="index">03 / La aplicación</div>
+        <div>
+          <h2>Unas indicaciones<br>antes de empezar.</h2>
+          <p class="intro">Todas se aplican de medios a puntas sobre el cabello limpio y húmedo, salvo donde se indica algo distinto.</p>
+        </div>
+      </div>
+      <div class="application-list">
+        <article class="application">
+          <div class="n">01</div>
+          <div>
+            <h3>Nutrapél Hyalusilk</h3>
+            <p>Vacía la ampolleta en un recipiente. Agrega <strong>2 cucharadas de agua</strong> y mezcla hasta obtener una consistencia cremosa. Aplica sobre cabello limpio y húmedo, de medios a puntas. Deja actuar <strong>10 minutos</strong> y enjuaga con abundante agua.</p>
+          </div>
+          <div class="tag rinse">Preparar · 10 min · Enjuagar</div>
+        </article>
+        <article class="application">
+          <div class="n">02</div>
+          <div>
+            <h3>Xiomara Argan Drop</h3>
+            <p>Se aplica directamente, sin preparar, sobre cabello limpio y húmedo. Distribuye de medios a puntas y utiliza poquita cantidad para evitar que se vea grasoso.</p>
+          </div>
+          <div class="tag">Directa · Sin enjuague</div>
+        </article>
+        <article class="application">
+          <div class="n">03</div>
+          <div>
+            <h3>Nutrapél Keráctive Pure</h3>
+            <p>Se aplica directamente, sin preparar, sobre cabello limpio y ligeramente húmedo. Distribuye de medios a puntas.</p>
+          </div>
+          <div class="tag">Directa · Sin enjuague</div>
+        </article>
+        <article class="application">
+          <div class="n">04</div>
+          <div>
+            <h3>Xiomara Semilla de Lino</h3>
+            <p>Se aplica directamente, sin preparar, sobre cabello limpio y húmedo. Distribuye de medios a puntas.</p>
+          </div>
+          <div class="tag">Directa · Sin enjuague</div>
+        </article>
+      </div>
+      <aside class="blue-note">
+        <strong>La azulita del primer domingo</strong>
+        <p><strong>Nutrapél Keráctive Nutritive.</strong> Se aplica directamente, sin agregar agua, sobre cabello limpio y húmedo, de medios a puntas. Deja actuar 10 minutos y enjuaga completamente.</p>
+      </aside>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <span>Con cariño, domingo a domingo.</span>
+  <span>Carmen &amp; su hermana · 2026—2027</span>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+
+  try {
+    const track = document.getElementById('scroll-track');
+    const stage = document.getElementById('stage');
+    const pages = Array.from(document.querySelectorAll('.page'));
+    const navLinks = Array.from(document.querySelectorAll('nav a'));
+    const wordmark = document.querySelector('.wordmark');
+    const heroCopy = document.querySelector('.hero-copy');
+    const toplineFill = document.getElementById('topline-fill');
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    if (!track || !stage || pages.length === 0) return;
+
+    const maxIndex = pages.length - 1;
+    // Transición 1:1 directa (sin zona muerta ni smoothstep):
+    // cada píxel que recorre el dedo desplaza la sección la misma distancia.
+    const EXIT_SCALE_DELTA = 0.04;  // 1 -> 0.96
+    const ENTER_SCALE_DELTA = 0.03; // 0.97 -> 1
+    const HERO_COPY_PARALLAX = 28;
+
+    // Métricas cacheadas para evitar lecturas de layout durante el scroll
+    let trackTop = 0;
+    let stageHeight = 0;
+    let scrollRange = 1;
+    let rafId = null;
+    let needsPaint = false;
+    let activeIndex = -1;
+    let orientationTimer = null;
+    let lastProgress = -1;
+    let lastHeroShift = null;
+
+    // Cache del último estado pintado por página para evitar writes redundantes
+    const pageCache = pages.map(() => ({
+      opacity: null,
+      transform: null,
+      visibility: null,
+      zIndex: null,
+      isActive: null
+    }));
+
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+    const getScrollY = () =>
+      window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+
+    // Mide las dimensiones reales del escenario (100svh) y la pista de scroll
+    function measure() {
+      if (motionQuery.matches) {
+        updateActiveNavByScroll();
+        return;
+      }
+
+      const scrollY = getScrollY();
+      const rect = track.getBoundingClientRect();
+      trackTop = rect.top + scrollY;
+      stageHeight = stage.offsetHeight || window.innerHeight || 1;
+      const trackHeight = track.offsetHeight || stageHeight;
+      scrollRange = Math.max(1, trackHeight - stageHeight);
+
+      paint();
+    }
+
+    // Devuelve la coordenada top exacta de cada sección dentro de .scroll-track
+    function getSectionScrollTop(index) {
+      const safeIndex = clamp(index, 0, maxIndex);
+      return trackTop + (scrollRange / maxIndex) * safeIndex;
+    }
+
+    // Determina la sección activa en flujo vertical normal (prefers-reduced-motion)
+    function updateActiveNavByScroll() {
+      const viewportMark = (window.innerHeight || 1) * 0.35;
+      let current = 0;
+
+      pages.forEach((page, i) => {
+        if (page.getBoundingClientRect().top <= viewportMark) {
+          current = i;
+        }
+      });
+
+      setActiveNav(current);
+    }
+
+    // Actualiza el enlace activo en <nav> y aria-current
+    function setActiveNav(index) {
+      if (index === activeIndex) return;
+      activeIndex = index;
+
+      const currentId = `#${pages[index].id}`;
+
+      if (wordmark) {
+        if (wordmark.getAttribute('href') === currentId) {
+          wordmark.setAttribute('aria-current', 'true');
+        } else {
+          wordmark.removeAttribute('aria-current');
+        }
+      }
+
+      navLinks.forEach((link) => {
+        const isCurrent = link.getAttribute('href') === currentId;
+        link.classList.toggle('is-active', isCurrent);
+        if (isCurrent) {
+          link.setAttribute('aria-current', 'true');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      });
+    }
+
+    // Restaura el flujo vertical nativo cuando prefers-reduced-motion está activo
+    function clearScrubStyles() {
+      pages.forEach((page, i) => {
+        page.style.opacity = '';
+        page.style.transform = '';
+        page.style.visibility = '';
+        page.style.pointerEvents = '';
+        page.style.zIndex = '';
+        page.removeAttribute('aria-hidden');
+        if ('inert' in page) page.inert = false;
+
+        pageCache[i].opacity = null;
+        pageCache[i].transform = null;
+        pageCache[i].visibility = null;
+        pageCache[i].zIndex = null;
+        pageCache[i].isActive = null;
+      });
+
+      if (heroCopy) {
+        heroCopy.style.transform = '';
+      }
+
+      lastProgress = -1;
+      lastHeroShift = null;
+      if (toplineFill) {
+        toplineFill.style.transform = 'scaleX(0)';
+      }
+    }
+
+    // Render lineal 1:1 ligado directamente al desplazamiento del dedo
+    function paint() {
+      if (motionQuery.matches) {
+        updateActiveNavByScroll();
+        return;
+      }
+
+      const scrollY = getScrollY();
+      const clampedOffset = clamp(scrollY - trackTop, 0, scrollRange);
+      const normalized = clampedOffset / scrollRange;
+      const p = normalized * maxIndex;
+      const closestIndex = clamp(Math.round(p), 0, maxIndex);
+
+      if (toplineFill && Math.abs(normalized - lastProgress) > 0.0005) {
+        lastProgress = normalized;
+        toplineFill.style.transform = `scaleX(${normalized.toFixed(4)})`;
+      }
+
+      setActiveNav(closestIndex);
+
+      pages.forEach((page, i) => {
+        const raw = p - i;
+        let opacity = 1;
+        let translateY = 0;
+        let scale = 1;
+
+        if (raw >= 1 || raw <= -1) {
+          opacity = 0;
+          translateY = raw >= 1 ? -stageHeight : stageHeight;
+          scale = raw >= 1 ? (1 - EXIT_SCALE_DELTA) : (1 - ENTER_SCALE_DELTA);
+        } else if (raw > 0) {
+          // Saliendo hacia arriba 1:1 con el dedo (0 -> 1)
+          const t = raw;
+          opacity = 1 - t;
+          translateY = -stageHeight * t;
+          scale = 1 - EXIT_SCALE_DELTA * t;
+        } else if (raw < 0) {
+          // Entrando desde abajo 1:1 con el dedo (-1 -> 0 => t: 0 -> 1)
+          const t = 1 + raw;
+          opacity = t;
+          translateY = stageHeight * (1 - t);
+          scale = (1 - ENTER_SCALE_DELTA) + ENTER_SCALE_DELTA * t;
+        }
+
+        if (opacity < 0.001) opacity = 0;
+        else if (opacity > 0.999) opacity = 1;
+
+        const isVisible = opacity > 0;
+        const isActive = Math.abs(raw) < 0.5;
+        const visibilityVal = isVisible ? 'visible' : 'hidden';
+        const opacityStr = opacity === 0 ? '0' : opacity === 1 ? '1' : opacity.toFixed(3);
+        const transformStr =
+          isVisible && Math.abs(translateY) < 0.05 && Math.abs(scale - 1) < 0.0005
+            ? 'translate3d(0, 0, 0) scale(1)'
+            : `translate3d(0, ${translateY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+        const zIndexVal = isActive ? '2' : isVisible ? '1' : '0';
+
+        const cache = pageCache[i];
+        if (cache.opacity !== opacityStr) {
+          page.style.opacity = opacityStr;
+          cache.opacity = opacityStr;
+        }
+        if (cache.transform !== transformStr) {
+          page.style.transform = transformStr;
+          cache.transform = transformStr;
+        }
+        if (cache.visibility !== visibilityVal) {
+          page.style.visibility = visibilityVal;
+          cache.visibility = visibilityVal;
+        }
+        if (cache.zIndex !== zIndexVal) {
+          page.style.zIndex = zIndexVal;
+          cache.zIndex = zIndexVal;
+        }
+        if (cache.isActive !== isActive) {
+          page.style.pointerEvents = isActive ? 'auto' : 'none';
+          if (isActive) {
+            page.removeAttribute('aria-hidden');
+            if ('inert' in page) page.inert = false;
+          } else {
+            page.setAttribute('aria-hidden', 'true');
+            if ('inert' in page) page.inert = true;
+          }
+          cache.isActive = isActive;
+        }
+
+        // Micro-profundidad sutil y reversible en .hero-copy al salir de #inicio
+        if (i === 0 && heroCopy) {
+          const exitT = clamp(raw, 0, 1);
+          const copyShift = -HERO_COPY_PARALLAX * exitT;
+          const copyTransform =
+            Math.abs(copyShift) < 0.05
+              ? 'translate3d(0, 0, 0)'
+              : `translate3d(0, ${copyShift.toFixed(2)}px, 0)`;
+
+          if (lastHeroShift !== copyTransform) {
+            heroCopy.style.transform = copyTransform;
+            lastHeroShift = copyTransform;
+          }
+        }
+      });
+    }
+
+    // Leading-edge con requestAnimationFrame: el primer evento del frame pinta
+    // al instante (0 retraso) y eventos extra en el mismo frame se agrupan.
+    function onScroll() {
+      if (rafId !== null) {
+        needsPaint = true;
+        return;
+      }
+      paint();
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        if (needsPaint) {
+          needsPaint = false;
+          paint();
+        }
+      });
+    }
+
+    function scrollToSectionById(hash, behavior) {
+      if (!hash || !hash.startsWith('#')) return false;
+      const index = pages.findIndex((page) => `#${page.id}` === hash);
+      if (index === -1) return false;
+
+      if (motionQuery.matches) {
+        pages[index].scrollIntoView({ behavior: 'auto', block: 'start' });
+        return true;
+      }
+
+      measure();
+      const targetTop = getSectionScrollTop(index);
+      window.scrollTo({
+        top: targetTop,
+        behavior: behavior || 'smooth'
+      });
+      return true;
+    }
+
+    // Navegación desde .wordmark y enlaces de <nav> sin scrollIntoView() en modo sticky
+    const headerLinks = [wordmark, ...navLinks].filter(Boolean);
+    headerLinks.forEach((link) => {
+      link.addEventListener('click', (event) => {
+        const hash = link.getAttribute('href');
+        if (!hash || !hash.startsWith('#')) return;
+        const handled = scrollToSectionById(hash, motionQuery.matches ? 'auto' : 'smooth');
+        if (handled) {
+          event.preventDefault();
+          if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', hash);
+          }
+        }
+      });
+    });
+
+    // Listeners pasivos de alto rendimiento
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', measure, { passive: true });
+    window.addEventListener('orientationchange', () => {
+      measure();
+      window.clearTimeout(orientationTimer);
+      orientationTimer = window.setTimeout(measure, 150);
+    }, { passive: true });
+
+    window.addEventListener('hashchange', () => {
+      scrollToSectionById(window.location.hash, motionQuery.matches ? 'auto' : 'smooth');
+    });
+
+    function handleMotionChange() {
+      if (motionQuery.matches) {
+        clearScrubStyles();
+        updateActiveNavByScroll();
+      } else {
+        measure();
+      }
+    }
+
+    if (typeof motionQuery.addEventListener === 'function') {
+      motionQuery.addEventListener('change', handleMotionChange);
+    } else if (typeof motionQuery.addListener === 'function') {
+      motionQuery.addListener(handleMotionChange);
+    }
+
+    window.addEventListener('load', () => {
+      measure();
+      if (window.location.hash) {
+        scrollToSectionById(window.location.hash, 'auto');
+      }
+    }, { once: true });
+
+    // Inicialización inmediata
+    handleMotionChange();
+  } catch (err) {
+    // Fallback seguro: deja todas las secciones visibles en flujo vertical si algo falla
+    document.querySelectorAll('.page').forEach((page) => {
+      page.style.opacity = '1';
+      page.style.visibility = 'visible';
+      page.style.pointerEvents = 'auto';
+      page.style.transform = 'none';
+    });
+    console.error('Error al inicializar la transición de scroll:', err);
+  }
+})();
+</script>
+</body>
+</html>
